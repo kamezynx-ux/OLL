@@ -32,7 +32,22 @@ progress{width:100%;height:5px;grid-column:1/-1;border:0;appearance:none;backgro
 progress::-webkit-progress-bar{background:var(--pale)}
 progress::-webkit-progress-value{background:var(--green)}
 progress::-moz-progress-bar{background:var(--green)}
-#guide{margin:1svh auto;height:44px;text-decoration:underline;text-underline-offset:7px;padding:0 18px}
+#guide{width:100%;height:clamp(46px,7svh,64px);gap:12px;border-block:1px solid var(--ink);font-size:18px}
+#guide span{margin-right:auto;color:var(--sub);font-size:13px}
+dialog:has(.instructions){padding:18px;max-height:90dvh;overscroll-behavior:contain}
+.instructions h2{margin:0}
+.instructions p,.instructions ol{line-height:1.6;margin:10px 0;text-align:left}
+.instructions ol{padding-left:1.5em}
+.instructions li{margin:5px 0}
+.example{--guide-second:#096342}
+.dark .example{--guide-second:#32b580}
+.example{display:flex;align-items:center;justify-content:center;gap:6%;margin:10px 0}
+.example figure{margin:0;width:32%}
+.example svg{width:100%;height:auto;stroke:none}
+.example span{font-size:24px}
+.example figcaption{color:var(--sub);margin-top:4px;font-size:12px}
+.instructions details{text-align:left;border-top:1px solid var(--pale)}
+.instructions summary{cursor:pointer;padding:12px 0}
 #stage,#score{display:flex;flex-direction:column;gap:3px;align-items:flex-start;line-height:1}
 #field{display:grid;place-items:center;touch-action:none}
 #board{position:relative;touch-action:none;cursor:pointer}

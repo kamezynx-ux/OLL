@@ -1,4 +1,4 @@
-const cacheName='project-l-v22'
+const cacheName='project-l-v26'
 self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(['./','index.html','game.js','style.css','manifest.webmanifest','192.png','512.png'])).then(()=>self.skipWaiting())))
 self.addEventListener('fetch',event=>{
  if(event.request.method==='GET')event.respondWith(caches.open(cacheName).then(cache=>cache.match(event.request)).then(hit=>hit||fetch(event.request)))

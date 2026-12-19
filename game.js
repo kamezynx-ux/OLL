@@ -318,8 +318,32 @@ $('stage').onclick=()=>{
  modal.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{modal.close();if(i!==level)start(i)})
  modal.lastChild.onclick=()=>modal.close()
 }
+function guideBoard(count,secondIndex=1){
+ const tiles=normal[0].map((piece,i)=>cells(piece).map(([x,y])=>
+  '<rect x="'+(20*x)+'" y="'+(20*y)+'" width="18" height="18" fill="var('+(i===0?'--green':count===2&&i===secondIndex?'--guide-second':'--pale')+')"/>'
+ ).join('')).join('')
+ return '<figure><svg aria-hidden="true" viewBox="0 0 98 78">'+tiles+'</svg><figcaption>'+count+'個目</figcaption></figure>'
+}
 $('help').onclick=()=>{
- popup('<h2>遊び方</h2><p>同じ形のL字ピースで、薄緑のマスをすべて埋めよう。シルエットの内側にある背景色の隙間は空けたままでOK。重ねたり、はみ出したり、裏返したりはできません。</p><p>下の4つから使いたい向きを選びます。空きマスを押すと、そのマスを含む近くの位置に置けます。位置を細かく選ぶにはドラッグしてください。</p><p>置いたピースをタップすると取り外せます。上部の番号から問題を選べます。王冠はクリア済みの印です。</p><p>エンドレスでは3〜10ピースの問題を順に解きます。10問ごとに問題が入れ替わり、連続クリア数は残ります。解き直しは加算されません。メニューに戻ると記録が終了し、次回は新しい問題で始まります。</p><button class="primary">閉じる</button>')
+ popup(`<article class="instructions">
+ <h2>HOW TO PLAY</h2>
+ <p>L字ピースで薄緑のマスをすべて埋めよう。</p>
+ <div class="example">${guideBoard(1)}<span aria-hidden="true">→</span>${guideBoard(2)}</div>
+ <ol>
+  <li>画面下の4つから向きを選びます。</li>
+  <li>空きマスをタップするか、ピースをドラッグして置きます。</li>
+  <li>置いたピースはタップで外せます。</li>
+  <li>同じ向きのピースは何度も使えます。</li>
+ </ol>
+ <div class="example" role="img" aria-label="左に置いたL字と同じ向きでもう1個、右に置く例">${guideBoard(1)}<span aria-hidden="true">→</span>${guideBoard(2,2)}</div>
+ <details><summary>ENDLESSモードについて</summary>
+  <ol>
+   <li>3〜10ピースの問題を順番に解きます。クリアすると次の問題に進めます。</li>
+   <li>10問クリアするたびに問題が入れ替わり、連続クリア数は引き継がれます。解き直しは加算されません。</li>
+   <li>メニューに戻ると連続記録が終了します。次回は新しい問題で始まります。</li>
+  </ol>
+ </details>
+ </article><button class="primary">閉じる</button>`)
  modal.lastChild.onclick=()=>modal.close()
 }
 function point(e){
