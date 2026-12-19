@@ -123,6 +123,10 @@ function menu(){
  $('record').textContent='前回 '+(auto.last??0)+'問'
  for(const name of Object.keys(modes)){
   const button=$(name),count=progress[name].won.length
+  if(name!=='auto'&&count===modes[name].length)progress[name].completed=true
+  if(progress[name].completed&&!button.querySelector('.crown')){
+   button.querySelector('b').insertAdjacentHTML('beforeend',crown)
+  }
   button.querySelector('small').textContent=name==='auto'?'自己ベスト '+(auto.best||0)+'問':num(count-1)+' / 10'
   button.querySelector('progress').value=count
   button.onclick=()=>{
@@ -153,11 +157,29 @@ $('home').onclick=()=>{
 function tone(freq=440){
  if(muted||!window.AudioContext)return
  ctx??=new AudioContext()
- const o=ctx.createOscillator(),g=ctx.createGain()
- o.frequency.value=freq
- g.gain.value=.09
- g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.22)
- o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.23)
+ if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{})
+ const now=ctx.currentTime
+ // A short overtone gives each note a soft, percussive attack.
+ for(const [ratio,volume,duration] of [[1,.11,.26],[2,.035,.085]]){
+  const o=ctx.createOscillator(),g=ctx.createGain()
+  o.frequency.value=freq*ratio
+  g.gain.setValueAtTime(0,now)
+  g.gain.linearRampToValueAtTime(volume,now+.005)
+  g.gain.exponentialRampToValueAtTime(.0001,now+duration)
+  o.connect(g).connect(ctx.destination)
+  o.start(now);o.stop(now+duration)
+ }
+}
+const melody=[440,523.25,440, 440,523.25,440, 440,523.25,440, 493.88,440,392]
+const melodyResetMs=3000
+let noteIndex=0,lastNoteAt=0
+function pieceSound(){
+ if(muted)return
+ const now=performance.now()
+ if(now-lastNoteAt>=melodyResetMs)noteIndex=0
+ tone(melody[noteIndex])
+ lastNoteAt=now
+ noteIndex=(noteIndex+1)%melody.length
 }
 function speaker(){
  $('sound').innerHTML=icon('M3 9h4l5-4v14l-5-4H3z '+(muted?'M16 10l5 5m0-5-5 5':'M16 9q3 3 0 6M19 6q6 6 0 12'))
@@ -229,7 +251,7 @@ function popup(html){
  modal.showModal()
 }
 function place(p){
- preview=null;placed.push(p);render();tone(480+placed.length*50)
+ preview=null;placed.push(p);render();pieceSound()
  if(placed.length===levels[level].length){
   const fresh=!won.includes(level)
   if(fresh){
@@ -245,10 +267,18 @@ function place(p){
    modal.lastChild.onclick=()=>modal.close()
    return
   }
+  const complete=mode!=='auto'&&fresh&&won.length===levels.length
+  if(complete)progress[mode].completed=true
   updateStage();save()
   const finished=placed
   setTimeout(()=>{
    if($('game').hidden||placed!==finished||placed.length!==levels[level].length||modal.open)return
+   if(complete){
+    popup('<h2>'+crown+' 全問クリア！</h2><p>'+mode.toUpperCase()+' 全'+levels.length+'問をクリアしました。<br>もう一度、最初から遊びますか？</p><button class="primary">もう一度遊ぶ</button><button>メニューに戻る</button>')
+    modal.querySelector('.primary').onclick=()=>{modal.close();won=[];start(0)}
+    modal.lastChild.onclick=()=>{modal.close();mode=null;menu()}
+    return
+   }
    popup('<h2>'+crown+' STAGE '+num(level)+' クリア！</h2>'+won.length+' / 10 ステージ達成'+(mode==='auto'?'　'+auto.total+'問連続':'')+'<button class="primary">次のステージへ</button><button>盤面を見る</button>')
    modal.querySelector('.primary').onclick=()=>{modal.close();start(level+1)}
    modal.lastChild.onclick=()=>modal.close()
@@ -258,8 +288,11 @@ function place(p){
 }
 
 
-$('undo').onclick=()=>{placed.pop();preview=null;render()}
-$('reset').onclick=()=>{if(mode==='auto'&&level===won.length)auto.draft=[];start(level)}
+function removePiece(i){
+ placed.splice(i,1);preview=null;render();pieceSound()
+}
+$('undo').onclick=()=>removePiece(-1)
+$('reset').onclick=()=>{if(placed.length)pieceSound();if(mode==='auto'&&level===won.length)auto.draft=[];start(level)}
 $('prev').onclick=()=>start(level-1)
 $('next').onclick=()=>start(level+1)
 $('stage').onclick=()=>{
@@ -297,13 +330,14 @@ function nearest(e,tap){
 }
 function down(e){
  if(drag||e.button!==0)return
- drag={id:e.pointerId,x:e.clientX,y:e.clientY,tray:e.currentTarget!==field}
- if(drag.tray){rotation=choices.indexOf(e.currentTarget);preview=null;render()}
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,tray:e.currentTarget!==field,time:e.timeStamp}
+ if(drag.tray)drag.orientation=choices.indexOf(e.currentTarget)
  e.currentTarget.setPointerCapture(e.pointerId)
 }
 function move(e){
  if(!drag||drag.id!==e.pointerId)return
- if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return
+ if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<(e.pointerType==='touch'?10:6))return
+ if(!drag.moved&&drag.tray){rotation=drag.orientation;preview=null;render()}
  drag.moved=true
  const center=dragCenter(e)
  preview=nearest(center,false);paint()
@@ -313,13 +347,14 @@ function move(e){
 }
 function up(e){
  if(!drag||drag.id!==e.pointerId)return
- const {moved,tray}=drag;drag=null;$('ghost').innerHTML=''
+ const {moved,tray,time,orientation}=drag;drag=null;$('ghost').innerHTML=''
  if(e.type==='pointercancel'){preview=null;paint();return}
- if(!moved&&tray)return
+ if(!moved&&e.pointerType==='touch'&&e.timeStamp-time>=500)return
+ if(!moved&&tray){rotation=orientation;preview=null;render();return}
  if(!moved){
   const k=String(point(e).map(Math.floor))
   const i=placed.findIndex(p=>cells(p).map(String).includes(k))
-  if(i>=0){placed.splice(i,1);preview=null;render();return}
+  if(i>=0){removePiece(i);return}
  }
  const p=nearest(moved?dragCenter(e):e,!moved)
  if(p)place(p)
@@ -328,13 +363,37 @@ function up(e){
 const choices=[...document.querySelectorAll('.choice')]
 for(const [r,b] of choices.entries())b.onclick=e=>{if(e.detail===0){rotation=r;render()}}
 for(const el of [field,...choices]){
+ el.oncontextmenu=e=>e.preventDefault()
  el.onpointerdown=down;el.onpointermove=move;el.onpointerup=el.onpointercancel=up
 }
 menu()
 new ResizeObserver(()=>!$('game').hidden&&render($('note').textContent)).observe(field)
 
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js')
-field.addEventListener('touchend',e=>e.preventDefault(),{passive:false})
+// Some touch browsers still zoom on a second tap. Cancel the native gesture,
+// preserving the second button action without duplicating pointer-based play.
+let lastTap=null
+const clearTap=()=>{lastTap=null}
+document.addEventListener('touchstart',e=>{
+ if(e.touches.length!==1)clearTap()
+},{capture:true,passive:true})
+for(const type of ['touchmove','touchcancel']){
+ document.addEventListener(type,clearTap,{capture:true,passive:true})
+}
+document.addEventListener('touchend',e=>{
+ if(e.touches.length||e.changedTouches.length!==1)return clearTap()
+ const {clientX:x,clientY:y}=e.changedTouches[0]
+ const time=e.timeStamp
+ const repeat=lastTap&&time-lastTap.time<450&&Math.hypot(x-lastTap.x,y-lastTap.y)<50
+ lastTap={x,y,time}
+ const pointerControl=e.target.closest('#field,.choice')
+ if(!e.cancelable||(!pointerControl&&!repeat))return
+ e.preventDefault()
+ if(pointerControl)return
+ const button=e.target.closest('button')
+ if(button&&button.contains(document.elementFromPoint(x,y)))button.click()
+},{capture:true,passive:false})
+document.addEventListener('dblclick',e=>e.preventDefault(),true)
 
 
 
