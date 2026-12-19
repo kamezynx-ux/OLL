@@ -91,6 +91,19 @@ function newBatch(previous=[]){
  }
  return batch
 }
+// HARD 11–20: the ten unique-solution EXPERT puzzles.
+hard.push(
+ [[4,3,1],[2,0,1],[3,2,1],[3,0,3],[3,5,1],[0,2,2],[5,3,3],[6,0,0],[0,3,0],[2,2,0]],
+ [[0,0,0],[0,2,3],[2,5,3],[1,3,3],[5,0,0],[1,5,1],[3,2,2],[1,0,1],[5,3,0],[2,0,3]],
+ [[1,1,2],[3,2,0],[3,0,1],[1,2,0],[4,2,1],[2,5,1],[5,4,1],[5,2,3],[0,4,0],[4,0,3]],
+ [[2,2,2],[3,0,3],[4,3,1],[2,0,1],[5,3,3],[2,3,0],[4,1,3],[5,5,1],[2,5,3],[0,1,2]],
+ [[2,6,1],[2,1,1],[5,5,2],[0,2,2],[3,1,3],[2,3,0],[4,4,1],[0,0,1],[3,3,1],[3,6,3]],
+ [[2,5,1],[3,0,3],[1,0,0],[6,3,0],[2,3,3],[2,0,1],[4,2,2],[1,2,3],[3,5,3],[0,2,0]],
+ [[3,5,3],[1,2,3],[6,3,0],[0,2,1],[0,4,2],[2,0,3],[2,5,1],[5,6,3],[2,3,3],[4,2,2]],
+ [[0,2,2],[2,2,0],[3,1,0],[3,0,2],[2,4,3],[4,5,3],[0,0,3],[5,0,2],[5,2,0],[0,3,0]],
+ [[2,4,2],[5,2,2],[3,3,2],[2,2,1],[5,3,0],[4,6,1],[0,3,2],[0,4,0],[2,0,3],[2,5,0]],
+ [[3,1,0],[0,3,0],[2,4,3],[0,2,2],[0,0,3],[4,5,3],[5,2,0],[3,0,2],[2,2,0],[1,6,1]]
+)
 const modes={normal,hard,auto:[]}
 let level,mode,levels,won,ctx,muted=false
 const progress={normal:{level:0,won:[]},hard:{level:0,won:[]},auto:{level:0,won:[],total:0,batch:[],draft:[]}}
@@ -99,6 +112,11 @@ try{
  muted=old.muted
  if(old.progress)Object.assign(progress,old.progress)
  else progress.normal={level:old.level,won:old.won}
+ if((old.version||0)<3){
+  const previous=progress.hard
+  previous.completed=false
+  if(previous.won.length===10)previous.level=10
+ }
  if(!old.version){
   const ids=[0,2,3,4,6,7,8,9,10,11],p=progress.normal
   p.won=p.won.map(i=>ids.indexOf(i)).filter(i=>i>=0)
@@ -115,19 +133,19 @@ function finishRun(){
 if(auto.active||auto.total){finishRun();save()}
 function save(){
  if(mode)Object.assign(progress[mode],{level,won})
- try{localStorage.projectL=JSON.stringify({version:2,progress,muted})}catch{}
+ try{localStorage.projectL=JSON.stringify({version:3,progress,muted})}catch{}
 }
 function menu(){
  drag=null;preview=null;$('ghost').innerHTML=''
  $('game').hidden=true;$('menu').hidden=false
- $('record').textContent='前回 '+(auto.last??0)+'問'
+ $('record').textContent='LAST SCORE '+(auto.last??0)
  for(const name of Object.keys(modes)){
   const button=$(name),count=progress[name].won.length
   if(name!=='auto'&&count===modes[name].length)progress[name].completed=true
   if(progress[name].completed&&!button.querySelector('.crown')){
    button.querySelector('b').insertAdjacentHTML('beforeend',crown)
   }
-  button.querySelector('small').textContent=name==='auto'?'自己ベスト '+(auto.best||0)+'問':num(count-1)+' / 10'
+  button.querySelector('small').textContent=name==='auto'?'HIGH SCORE '+(auto.best||0):num(count-1)+' / '+modes[name].length
   button.querySelector('progress').value=count
   button.onclick=()=>{
    $('menu').hidden=true;$('game').hidden=false
@@ -144,7 +162,7 @@ function menu(){
 }
 $('home').onclick=()=>{
  const warning=mode==='auto'
-  ? '<p>ここで連続クリア記録が終了します。今回の記録は'+auto.total+'問です。次回は新しい問題で0問から始まります。</p>'
+  ? '<p>ここで連続クリア記録が終了します。<br>SCORE '+auto.total+'<br>次回は新しい問題で0から始まります。</p>'
   : ''
  popup('<h2>メニューに戻りますか？</h2>'+warning+'<button class="primary" id="continueGame">プレイを続ける</button><button id="leaveGame">メニューに戻る</button>')
  $('continueGame').onclick=()=>modal.close()
@@ -192,11 +210,11 @@ const occupied=()=>new Set(placed.flatMap(cells).map(String))
 const fits=(p,set)=>cells(p).every(c=>!set.has(String(c)))
 function updateStage(){
  const generated=mode==='auto'
- $('stage').innerHTML='<span>'+mode.toUpperCase()+(won.includes(level)?crown:'')+'</span>'+num(level)
+ $('stage').innerHTML='<span>'+(generated?'ENDLESS':mode.toUpperCase())+(won.includes(level)?crown:'')+'</span>'+num(level)
  $('prev').disabled=generated&&level===0
  $('next').disabled=generated&&!won.includes(level)
  $('streak').hidden=!generated
- $('streak').textContent=auto.total+'問連続クリア　・　今回 '+auto.won.length+' / 10'
+ $('streak').textContent='SCORE '+auto.total+'　・　今回 '+auto.won.length+' / 10'
 }
 function start(i){
  if(mode==='auto'&&(i<0||i>won.length||i>=10))return
@@ -263,7 +281,7 @@ function place(p){
    levels=auto.batch
    won=auto.won=[]
    start(0)
-   popup('<h2>'+crown+' 10問クリア！</h2>'+auto.total+'問連続クリア<button class="primary">新しい10問へ</button>')
+   popup('<h2>'+crown+' 10問クリア！</h2>SCORE '+auto.total+'<button class="primary">新しい10問へ</button>')
    modal.lastChild.onclick=()=>modal.close()
    return
   }
@@ -279,7 +297,7 @@ function place(p){
     modal.lastChild.onclick=()=>{modal.close();mode=null;menu()}
     return
    }
-   popup('<h2>'+crown+' STAGE '+num(level)+' クリア！</h2>'+won.length+' / 10 ステージ達成'+(mode==='auto'?'　'+auto.total+'問連続':'')+'<button class="primary">次のステージへ</button><button>盤面を見る</button>')
+   popup('<h2>'+crown+' STAGE '+num(level)+' クリア！</h2>'+won.length+' / '+levels.length+' ステージ達成'+(mode==='auto'?'　SCORE '+auto.total:'')+'<button class="primary">次のステージへ</button><button>盤面を見る</button>')
    modal.querySelector('.primary').onclick=()=>{modal.close();start(level+1)}
    modal.lastChild.onclick=()=>modal.close()
    $('note').textContent='クリア！ 上の矢印で次のステージへ'
@@ -301,7 +319,7 @@ $('stage').onclick=()=>{
  modal.lastChild.onclick=()=>modal.close()
 }
 $('help').onclick=()=>{
- popup('<h2>遊び方</h2><p>同じ形のL字ピースで、薄緑のマスをすべて埋めよう。シルエットの内側にある背景色の隙間は空けたままでOK。重ねたり、はみ出したり、裏返したりはできません。</p><p>下の4つから使いたい向きを選びます。空きマスを押すと、そのマスを含む近くの位置に置けます。位置を細かく選ぶにはドラッグしてください。</p><p>置いたピースをタップすると取り外せます。上部の番号から問題を選べます。王冠はクリア済みの印です。</p><p>自動生成では3〜10ピースの問題を順に解きます。10問ごとに問題が入れ替わり、連続クリア数は残ります。解き直しは加算されません。メニューに戻ると記録が終了し、次回は新しい問題で始まります。</p><button class="primary">閉じる</button>')
+ popup('<h2>遊び方</h2><p>同じ形のL字ピースで、薄緑のマスをすべて埋めよう。シルエットの内側にある背景色の隙間は空けたままでOK。重ねたり、はみ出したり、裏返したりはできません。</p><p>下の4つから使いたい向きを選びます。空きマスを押すと、そのマスを含む近くの位置に置けます。位置を細かく選ぶにはドラッグしてください。</p><p>置いたピースをタップすると取り外せます。上部の番号から問題を選べます。王冠はクリア済みの印です。</p><p>エンドレスでは3〜10ピースの問題を順に解きます。10問ごとに問題が入れ替わり、連続クリア数は残ります。解き直しは加算されません。メニューに戻ると記録が終了し、次回は新しい問題で始まります。</p><button class="primary">閉じる</button>')
  modal.lastChild.onclick=()=>modal.close()
 }
 function point(e){

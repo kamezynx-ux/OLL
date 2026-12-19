@@ -70,7 +70,11 @@ nav .crown{width:16px}
 @media(max-height:640px){.brand{height:12svh;margin:1.5svh 0}.mode b{font-size:21px}}
 
 #auto progress{visibility:hidden}
-#auto small{font-size:13px}
+#auto small{font-size:13px;justify-self:end}
+#auto b{grid-column:1/-1;grid-row:2}
+#auto svg{grid-column:2;grid-row:2}
+#record{white-space:nowrap;font:700 12px Consolas,monospace}
+@media(max-width:355px){#auto b{font-size:21px}#record{margin-left:4px;font-size:11px}}
 body:has(#game:not([hidden])){width:min(94%,540px);padding-bottom:0}
 body:has(#game:not([hidden])) header{height:46px}
 #game:not([hidden]){display:grid;height:calc(100vh - 54px);height:calc(100dvh - 46px - max(8px,env(safe-area-inset-bottom)));min-height:410px;grid-template-rows:48px minmax(0,1fr) 24px clamp(56px,10dvh,80px) 51px;grid-template-columns:100%;position:relative}
